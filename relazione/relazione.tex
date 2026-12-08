@@ -1,0 +1,565 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[italian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\lstset{
+	basicstyle=\ttfamily\small,
+	backgroundcolor=\color{gray!10},
+	frame=none,
+	numbers=left,
+	numberstyle=\tiny\color{gray},
+	xleftmargin=1.5em,
+	columns=fixed,
+	upquote=true,
+	breaklines=true
+}
+
+\setlength{\emergencystretch}{3em}
+
+\newcommand{\MA}{MA}
+\newcommand{\MB}{MB}
+
+\begin{document}
+
+\pagenumbering{alph}
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\Huge\bfseries Relazione di Progetto\par}
+  \vspace{1.1cm}
+  {\LARGE\itshape Sistemi Operativi II\par}
+  \vspace{3cm}
+  {\LARGE\bfseries Membri del gruppo\par}
+  \vspace{0.5cm}
+  {\Large
+  NA - \MA \\
+  NB - \MB\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\thispagestyle{empty}
+\clearpage
+\pagenumbering{arabic}
+
+% ---------- chapter 1 -------------%
+
+\chapter{Introduzione}
+\label{sec:introduzione}
+
+Il presente documento costituisce la relazione del progetto del corso di Sistemi Operativi II dell'Università di Verona, anno accademico 2025/2026. Esso accompagna il codice sorgente consegnato e descrive il lavoro svolto dal gruppo per realizzare il client richiesto dalle specifiche: un programma in linguaggio C, composto da più thread, che controlla il personale di una trattoria simulata da un server fornito dal docente.
+\\
+La struttura del documento segue i sei requisiti indicati nelle specifiche di progetto: le caratteristiche del personale ottenuto, le osservazioni sulle famiglie, le scelte di progettazione delle strategie, i criteri adottati per rispettare i vincoli di tempo, di reputazione e di stanchezza, le problematiche incontrate con le relative soluzioni e, infine, gli apporti specifici di ciascun membro del gruppo. A questi si aggiunge un capitolo dedicato al metodo di lavoro, che descrive come il gruppo si è organizzato per sviluppare e verificare il client: gli strumenti di condivisione, il repository, gli incontri pianificati e il modo in cui le osservazioni sul server sono state raccolte e conservate.
+
+\section{Lo scenario}
+\label{sec:scenario}
+
+Lo scenario proposto dal docente è una trattoria in cui il personale serve più famiglie. Il personale conta un membro in più degli studenti del gruppo e i tavoli uno in più del personale: nel nostro caso 3 membri e 4 tavoli. Le specifiche prevedono un numero di famiglie pari a tre volte i tavoli, cioè 12, ma il server ne genera 9, che corrispondono invece a tre volte il personale, e 18 nella verifica con famiglie doppie. Questa differenza e approfondita nel Capitolo~\ref{sec:famiglie}.
+\\
+Ogni gruppo riceve una versione unica dello scenario, generata in modo pseudocasuale ma deterministico dalle matricole. Essa fissa i parametri del personale, cioè quattro abilità e quattro tratti noti solo come livello basso, medio o alto, e quelli delle famiglie, che il client non può leggere.
+
+\subsection*{Divisione dei compiti tra client e server}
+
+Il server simula tutto ciò che non è personale, con un processo per ogni tavolo e uno ciascuno per cucina, lavaggio dei piatti e cassa. Una fase avanza solo se un membro del personale è assegnato al ruolo richiesto e, una volta iniziata, non può essere interrotta.
+\\
+Il client, con un thread per membro, decide soltanto chi ricopre ciascun ruolo e lo scrive sulla lavagna, una memoria condivisa protetta da un semaforo. Altre tre memorie espongono in sola lettura lo stato di sala, cucina e cassa, mentre tre code di messaggi trasportano il protocollo nei due versi e le notifiche di stanchezza.
+\\
+Il protocollo si apre con il saluto del client, che contiene matricole e strategia, e con il benvenuto del server, che descrive il personale. Seguono le istanze di simulazione, ciascuna chiusa da un messaggio con tempo totale e valutazione media delle famiglie, fino al messaggio di fine.
+
+\section{Obiettivi e valutazione}
+\label{sec:obiettivi}
+
+Il client deve offrire due strategie:
+\begin{itemize}
+	\item \textbf{profitto}: che minimizza il tempo medio trascorso dalle famiglie nella trattoria;
+	\item \textbf{reputazione}: che massimizza la valutazione media delle famiglie.
+\end{itemize}
+\noindent In entrambe nessun membro del personale dovrebbe raggiungere una stanchezza alta.
+\\
+Il server in modalità di verifica esegue 100 istanze per strategia a velocità 1000, con famiglie nominali e doppie.
+
+\section{Approccio al progetto}
+\label{sec:approccio}
+
+Poiché la logica interna del server non è accessibile, lo abbiamo trattato come una scatola nera: abbiamo osservato come reagiva alle diverse assegnazioni del personale e ne abbiamo dedotto il comportamento.
+\\
+Le informazioni raccolte sono state classificate in tre categorie:
+\begin{itemize}
+	\item \textbf{fatti certi}: confermati da test mirati;
+	\item \textbf{ipotesi}: rese plausibili dalle prove ma non ancora dimostrate;
+	\item \textbf{domande aperte}: a cui rispondere con nuovi esperimenti.
+\end{itemize}
+\noindent Tutte sono conservate in un documento dedicato, aggiornato a ogni scoperta e descritto nella Sezione~\ref{sec:metodo-server}.
+\\
+Alla scrittura del codice, la parte del lavoro in cui ci sentivamo meno sicuri, abbiamo applicato la stessa prudenza: abbiamo implementato soltanto comportamenti già accertati, limitando il codice allo stretto neccessario. Per questo la logica del client è stata definita insieme in pseudocodice e poi tradotta in C con l'aiuto di un LLM.
+
+% ---------- chapter 2 ------------- %
+
+\chapter{Metodo di lavoro}
+\label{sec:metodo}
+
+Quello descritto in questo capitolo è il nostro secondo tentativo di affrontare il progetto. Il primo, che era anche la nostra prima esperienza di lavoro di gruppo, non ha portato a risultati concreti: l'organizzazione era carente e le informazioni raccolte da ciascuno non venivano condivise in modo efficace, come descritto nel Capitolo~\ref{sec:problemi}. Per non ripetere lo stesso errore, prima di tornare a scrivere codice abbiamo stabilito un metodo di lavoro rigoroso: il tempo speso per idearlo è stato ripagato durante lo sviluppo del client, che è risultato molto piu efficiente e veloce.
+
+\section{Ambiente di lavoro}
+\label{sec:metodo-ambiente}
+
+Il server è fornito soltanto per Linux e macOS, mentre lo sviluppo è avvenuto su Windows. Server e client vengono quindi compilati ed eseguiti in una macchina virtuale Fedora Linux, che accede ai file del progetto tramite una cartella condivisa con Windows: esiste così un'unica copia del lavoro, modificabile da entrambi i sistemi. Le conseguenze di questa scelta sul versionamento sono descritte nel Capitolo~\ref{sec:problemi}.
+\\
+Codice e documentazione sono versionati in un repository GitHub privato, riservato al gruppo, affiancato da una versione pubblica che funge da portfolio per ciascuno di noi. Abbiamo scelto di tenere due repository distinti per non rendere pubblico il materiale riservato fornito dal docente.
+
+\section{Organizzazione del gruppo}
+\label{sec:metodo-organizzazione}
+
+Le sessioni di lavoro comuni venivano pianificate tramite un calendario condiviso. Tra una sessione e l'altra ciascuno poteva proseguire in autonomia, annotando in un registro condiviso cosa aveva fatto e perché, cosi che l'altro potesse ricostruire le motivazioni di ogni commit.
+\\
+Il lavoro seguiva alcune regole stringenti:
+\begin{itemize}
+	\item prima di iniziare, ciascuno leggeva il registro per sapere a che punto era arrivato il progetto;
+	\item nessuna decisione sull'architettura del codice veniva presa da uno solo dei membri;
+	\item il lavoro svolto in autonomia si limitava a completare quanto già approvato da entrambi.
+\end{itemize}
+
+\section{Studio del server}
+\label{sec:metodo-server}
+
+Lo studio del server si è basato su test progettati per mettere alla prova le informazioni raccolte. Dopo una prima osservazione con il client di esempio fornito dal docente, abbiamo scritto del codice  di prova che assegnava i ruoli in modo controllato, variando un solo fattore per volta. Ogni test mirava a un'ipotesi o a una domanda aperta: un esito favorevole la trasformava in fatto certo, uno contrario la faceva scartare o riformulare.
+\\
+Gli esiti sono raccolti in un documento di riepilogo, che riporta per ogni informazione la categoria e le esecuzioni che la sostengono. I fatti certi così ottenuti sono diventati la base su cui abbiamo ideato la logica del client, scritto il codice e corretto il suo comportamento.
+
+\section{Dalla progettazione al codice}
+\label{sec:metodo-codice}
+
+Raccolti i fatti necessari e chiarito il funzionamento del server, siamo passati alla progettazione del client, descritta in un documento di architettura dedicato. Una volta approvato, il documento valeva come piano di lavoro: tutto ciò che non vi era descritto andava proposto all'altro membro prima di essere aggiunto.
+\\
+La scrittura del client è avvenuta per tappe successive: ogni tappa veniva discussa, implementata con l'aiuto di un LLM dove necessario e infine provata.
+
+% ---------- chapter 3 ------------- %
+
+\chapter{Caratteristiche del personale}
+\label{sec:personale}
+
+Per stabilire un contatto con il server bisognerà eseguire il server in un terminale a se stante con il comando:
+\begin{lstlisting}
+	./server/trattoria_server
+\end{lstlisting}
+Il server andrà aperto per primo, poiché esso creerà gli oggetti IPC che poi il client andrà a leggere. In un altro terminale si avvia quindi il client, indicando la strategia:
+\begin{lstlisting}
+	./build/trattoria_client --strategy profit # oppure reputation 
+\end{lstlisting}
+Il client invia un messaggio di \textbf{HELLO} con le matricole del gruppo, già scritte nel codice, e con la strategia scelta. Il server risponde con un messaggio di \textbf{WELCOME} che elenca i membri del personale, ciascuno con un nome e con il livello di ogni abilità e di ogni tratto. Per la modalità di verifica basta avviare il server con l'opzione \texttt{-{}-verify}: in questo caso la strategia indicata dal client viene ignorata.
+\\
+Nel nostro caso i membri sono quelli riportati nella Tabella~\ref{tab:personale}
+
+\begin{table}[h]
+	\centering
+	\small
+	\begin{tabular}{l cccc cccc}
+		\toprule
+		& \multicolumn{4}{c}{Abilità} & \multicolumn{4}{c}{Tratti} \\
+		\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+		Membro & Cameriere & Cuoco & Aiutante & Cassiere & Pazienza & Socievol. & Profess. & Resist. \\
+		\midrule
+		Omar   & medio & \textbf{alto} & basso & medio & \textbf{alto} & \textbf{alto} & basso & basso \\
+		Matteo & basso & basso & medio & \textbf{alto} & medio & medio & \textbf{alto} & basso \\
+		Paolo  & medio & medio & medio & medio & medio & \textbf{alto} & basso & medio \\
+		\bottomrule
+	\end{tabular}
+	\caption{Abilità e tratti del personale.}
+	\label{tab:personale}
+\end{table}
+
+\section{Punti di forza e debolezze}
+\label{sec:personale-osservazioni}
+
+Secondo le specifiche le abilità determinano la velocità nei rispettivi ruoli, mentre i tratti incidono sulle recensioni: 
+\begin{itemize}
+	\item pazienza: fase di ordine
+	\item professionalità: fase di ordine e in cucina
+	\item socievolezza: pagamento
+\end{itemize}
+La resistenza regola invece la rapidità con cui un membro si stanca. Letta con questi criteri, la tabella descrive tre profili molto diversi:
+\begin{itemize}
+	\item \textbf{Omar} è il cuoco più rapido e, grazie a pazienza e socievolezza alte, è adatto al contatto con le famiglie; la professionalità bassa lo penalizza pero proprio in cucina e la resistenza bassa lo rende soggetto alla stanchezza;
+	\item \textbf{Matteo} è il cassiere più rapido ed è l'unico con professionalità alta, il tratto richiesto per gli ordini e in cucina, ma in quei due ruoli è anche il più lento; anche la sua resistenza è bassa;
+	\item \textbf{Paolo} ha tutte le abilità a livello medio e la resistenza più alta del gruppo: non eccelle in nessun ruolo, ma può coprirli tutti e sostenere più a lungo lo stesso incarico.
+\end{itemize}
+\noindent Nessun membro ha un livello alto come cameriere o come aiutante, e la professionalità necessaria a un servizio di qualità appartiene al membro più lento in cucina e al tavolo. Velocità e qualità sono quindi in conflitto, e questo rende naturale la distinzione tra le due strategie. Inoltre due membri su tre hanno resistenza bassa, quindi nessuna assegnazione può restare invariata per tutta l'istanza.
+\\
+Infine, le specifiche affermano che la somma delle abilità è uguale per tutti i membri. Assegnando ai livelli i valori 0, 1 e 2, la somma dei tratti vale 4 per tutti, mentre quella delle abilità vale 4 per Omar e Paolo ma 3 per Matteo. Una spiegazione plausibile è che i valori interni siano numerici e che il server li comunichi solo arrotondati a tre livelli.
+
+\section{Riscontri sperimentali}
+\label{sec:personale-effetti}
+
+Con il metodo descritto nella Sezione~\ref{sec:metodo-server} abbiamo messo alla prova quanto dedotto dalla tabella, ottenendo conferme ma anche alcune correzioni. Ogni prova modificava un solo ruolo rispetto a un'assegnazione di base con Omar cuoco, Paolo cameriere e Matteo cassiere.
+\\
+Le abilità incidono sui tempi come previsto: con Matteo in cucina al posto di Omar, il tempo complessivo dell'istanza è salito da 280 a 370 unità di tempo simulato. È emerso inoltre che uno stesso membro può ricoprire più ruoli e servire più tavoli contemporaneamente, senza rallentare: con Omar cuoco e cameriere di tutti i tavoli il tempo è sceso a 250 unità, il migliore osservato.
+\\
+Con l'assegnazione di base tutte le famiglie giudicavano negativi cibo, servizio e cortesia. E bastato spostare Matteo in cucina per rendere positivo il giudizio sul cibo, oppure al tavolo per rendere positivo quello sul servizio, nonostante le sue abilità basse in entrambi i ruoli. Allo stesso modo, un cassiere con socievolezza alta come Omar o Paolo ha reso positiva la cortesia.
+\\
+Paolo, lasciato cameriere di tutti i tavoli, ha raggiunto la stanchezza alta in circa due secondi a velocità 20, nonostante abbia la resistenza più alta del gruppo, mentre Omar nello stesso ruolo non ha superato il livello intermedio pur avendo resistenza bassa. La stanchezza in un ruolo diminuisce solo lavorando in un altro ruolo, non restando inattivi, e il server notifica soltanto gli aumenti di livello: il client deve quindi stimare da solo quando un membro si è ripreso.
+
+% ---------- chapter 4 ------------- %
+
+\chapter{Caratteristiche delle famiglie}
+\label{sec:famiglie}
+Come anticipato nella Sezione~\ref{sec:scenario}, il numero di famiglie non segue le specifiche: anche il client di esempio, con 4 membri del personale e 5 tavoli, riceve 12 famiglie invece di 15. Le famiglie sono quindi tre volte il personale e non i tavoli, e sei volte nella verifica doppia: per noi 18 anziché 24.
+\\
+Come il personale, le famiglie dipendono solo dalle matricole: arrivano sempre le stesse, nello stesso ordine e con la stessa quantità di cibo, riportata nella Tabella~\ref{tab:famiglie}. Variano soltanto il tavolo occupato dalle prime quattro, che entrano nello stesso istante.
+
+\begin{table}[h]
+	\centering
+	\small
+	\begin{tabular}{c l c}
+		\toprule
+		Arrivo & Famiglia & Cibo ordinato \\
+		\midrule
+		1 & Rossi    & grande \\
+		2 & Russo    & grande \\
+		3 & Ferrari  & grande \\
+		4 & Esposito & grande \\
+		5 & Bianchi  & piccolo \\
+		6 & Romano   & grande \\
+		7 & Colombo  & piccolo \\
+		8 & Ricci    & grande \\
+		9 & Marino   & grande \\
+		\bottomrule
+	\end{tabular}
+	\caption{Famiglie del nostro scenario in ordine di arrivo.}
+	\label{tab:famiglie}
+\end{table}
+
+\section{Osservazioni dalle memorie condivise}
+\label{sec:famiglie-memorie}
+
+Le memorie condivise non espongono le caratteristiche delle famiglie, ma ne mostrano gli effetti durante il servizio:
+\begin{itemize}
+	\item lo stato del tavolo passa da \texttt{TAKEN} a \texttt{SERVED} e infine a \texttt{FREED} quando la famiglia si siede, riceve il cibo e se ne va;
+	\item la quantità di cibo compare solo alla presa dell'ordine, insieme a un nuovo ordine in attesa in cucina;
+	\item la sporcizia compare solo alla liberazione del tavolo, insieme ai piatti sporchi e a un nuovo pagamento in coda.
+\end{itemize}
+\noindent Cibo ordinato e pulizia personale si leggono quindi solo a posteriori. Se il cassiere manca i pagamenti attendono in coda senza perdersi, mentre senza lavapiatti la cucina si ferma per mancanza di piatti puliti.
+
+\section{Recensioni}
+\label{sec:famiglie-recensioni}
+
+All'uscita ogni famiglia giudica positivi, neutri o negativi quattro aspetti:
+\begin{itemize}
+	\item \textbf{attesa}: velocità complessiva del servizio;
+	\item \textbf{servizio}: ordine e consegna;
+	\item \textbf{cibo}: qualita dei piatti;
+	\item \textbf{cortesia}: trattamento all'ordine e al pagamento.
+\end{itemize}
+\noindent A parità di personale i quattro giudizi sono uguali per tutte le famiglie, quindi dipendono da chi serve, come mostrato nella Sezione~\ref{sec:personale-effetti}. Cambia solo la valutazione complessiva, che ogni famiglia ricava pesando i giudizi secondo pretese non osservabili: le recensioni si migliorano quindi solo scegliendo chi serve.
+
+% ---------- chapter 5 ------------- %
+
+\chapter{Strategie e criteri adottati}
+\label{sec:strategie}
+
+\section{Profitto}
+\label{sec:strategie-profitto}
+
+
+La strategia profitto punta al tempo minimo, quindi affida ogni ruolo al membro più rapido, senza considerare i tratti. All'inizio di ogni istanza il client scrive sulla lavagna un piano fisso, che indica per ogni ruolo il membro che lo ricopre secondo l'ordine in cui il server elenca il personale: 0 per Omar, 1 per Matteo e 2 per Paolo.
+\begin{lstlisting}[language=C]
+	static const int profit_plan[NUM_ROLES] = {
+		[ROLE_WAITER] = 0, [ROLE_COOK] = 0, [ROLE_HELPER] = 2,
+		[ROLE_CASHIER] = 1, [ROLE_DISHWASHER] = 2
+	};
+\end{lstlisting}
+Le scelte seguono la Tabella~\ref{tab:personale} e i test della Sezione~\ref{sec:personale-effetti}:
+\begin{itemize}
+	\item \textbf{Omar} è cuoco, perché ha l'abilità più alta in cucina, e anche cameriere di tutti i tavoli: nessuno ecelle in questo ruolo e, poiché un membro può svolgere più ruoli in parallelo, questa combinazione ha dato il tempo migliore tra quelli osservati;
+	\item \textbf{Matteo} è cassiere, l'unico ruolo in cui ha un livello alto;
+	\item \textbf{Paolo} è aiutante e lavapiatti: in questi ruoli ha lo stesso livello di Matteo, ma è libero da altri incarichi e ha la resistenza più alta.
+\end{itemize}
+\noindent Quando un membro si stanca, il suo ruolo passa a un sostituto scelto con lo stesso criterio: in profitto il punteggio di un membro per un ruolo è soltanto la sua abilità.
+\begin{lstlisting}[language=C]
+	static int role_score(int n, role_t r)
+	{
+		const staff_member_t *s = &welcome.staff[n];
+		int skill = s->skills[role_skill(r)];
+		
+		if (state.strategy != STRATEGY_REPUTATION) return skill;
+		...
+	}
+\end{lstlisting}
+Il meccanismo di rotazione è descritto nella Sezione~\ref{sec:stanchezza}.
+
+\section{Reputazione}
+\label{sec:strategie-reputazione}
+
+La strategia reputazione punta alle recensioni migliori, quindi affida i ruoli a contatto con le famiglie ai membri i cui tratti producono giudizi positivi, accettando un servizio piu lento. Anche in questo caso il piano iniziale è fisso:
+\begin{lstlisting}[language=C]
+	static const int reputation_plan[NUM_ROLES] = {
+		[ROLE_WAITER] = 1, [ROLE_COOK] = 1, [ROLE_HELPER] = 0,
+		[ROLE_CASHIER] = 2, [ROLE_DISHWASHER] = 0
+	};
+\end{lstlisting}
+Le scelte seguono i riscontri della Sezione~\ref{sec:personale-effetti}:
+\begin{itemize}
+	\item \textbf{Matteo} è cuoco e cameriere: è l'unico con professionalità alta e, nonostante le abilità basse in entrambi i ruoli, con lui i giudizi su cibo e servizio diventano positivi;
+	\item \textbf{Paolo} è cassiere, perché la sua socievolezza alta favorisce il giudizio sulla cortesia;
+	\item \textbf{Omar}, che come cassiere sarebbe equivalente a Paolo, copre aiutante e lavapiatti, ruoli in cui secondo le specifiche i tratti non incidono sulle recensioni.
+\end{itemize}
+\noindent Quando serve un sostituto, ogni candidato riceve un punteggio. Per cuoco e cameriere vale
+\[
+\textrm{punteggio} = 3 \cdot \textrm{professionalità} + \textrm{abilità}
+\]
+mentre per il cassiere al posto della professionalità si usa la socievolezza; per aiutante e lavapiatti conta solo l'abilità. Con i livelli basso, medio e alto pari a 0, 1 e 2, il tratto pesa sempre più dell'abilità, che decide solo a parità di tratto.
+\begin{lstlisting}[language=C]
+	static int role_score(int n, role_t r)
+	{
+		const staff_member_t *s = &welcome.staff[n];
+		int skill = s->skills[role_skill(r)];
+		
+		if (state.strategy != STRATEGY_REPUTATION) return skill;
+		if (r == ROLE_COOK || r == ROLE_WAITER)
+			return s->traits[TRAIT_PROFESSIONALITY] * NUM_BUCKETS
+				+ skill;
+		if (r == ROLE_CASHIER)
+			return s->traits[TRAIT_SOCIABILITY] * NUM_BUCKETS + skill;
+		return skill;
+	}
+\end{lstlisting}
+
+\section{Stanchezza}
+\label{sec:stanchezza}
+
+Profitto e reputazione usano lo stesso criterio per evitare la stanchezza alta; cambia soltanto il punteggio con cui viene scelto il sostituto, descritto nelle due sezioni precedenti.
+\\
+Un membro cede un ruolo appena vi raggiunge la stanchezza intermedia. Il controllo è svolto dalla funzione \texttt{check\_rotation}, che ogni thread esegue per il proprio membro:
+\begin{lstlisting}[language=C]
+static int check_rotation(int m, double now)
+{
+    int changed = 0;
+
+    for (int r = 0; r < NUM_ROLES; r++) {
+        if (state.plan[r] != m || state.fatigue[m][r] < LVL_MED)
+            continue;
+        if (rotate_role(m, r, now)) changed = 1;
+    }
+    return changed;
+}
+\end{lstlisting}
+
+\newpage
+\noindent Il ruolo passa al membro con il punteggio più alto tra quelli che in quel ruolo sono sotto il livello intermedio, a parità di punteggio il meno stanco. La scelta è fatta da \texttt{choose\_substitute}:
+\begin{lstlisting}[language=C]
+static int choose_substitute(int m, role_t r, double now)
+{
+    int best = NOBODY;
+
+    for (int n = 0; n < welcome.staff_n; n++) {
+        if (n == m || estimated_fatigue(n, r, now) >= LVL_MED)
+            continue;
+
+        if (best == NOBODY) best = n;
+        else if (role_score(n, r) > role_score(best, r)) best = n;
+        else if (role_score(n, r) == role_score(best, r) &&
+            estimated_fatigue(n, r, now) <
+            estimated_fatigue(best, r, now)) best = n;
+    }
+    return best;
+}
+\end{lstlisting}
+Chi cede il ruolo, se resta senza incarichi, ne riceve uno in cambio dal sostituto; lo scambio è gestito da \texttt{rotate\_role}.
+\\
+Il server notifica solo gli aumenti di stanchezza, quindi il client stima da solo il recupero: un livello ogni 20 unità di tempo simulato passate lontano dal ruolo, un valore ricavato da vari test svolti. Poiché il tempo è misurato in unità simulate, la stima vale a qualsiasi velocità. Il calcolo è svolto da \texttt{estimated\_fatigue}:
+\begin{lstlisting}[language=C]
+static level_t estimated_fatigue(int n, role_t r, double now)
+{
+    level_t level = state.fatigue[n][r];
+    if (state.left_at[n][r] < 0) return level;
+
+    int drops = (int)((now - state.left_at[n][r]) * state.speed
+        / RECOVERY_UNITS);
+    return drops >= (int)level ? LVL_NONE : (level_t)(level - drops);
+}
+\end{lstlisting}
+
+% ---------- chapter 6 ------------- %
+
+\chapter{Problematiche incontrate e soluzioni adottate}
+\label{sec:problemi}
+
+\section{Organizzazione del lavoro}
+\label{sec:problemi-organizzazione}
+
+\subsection*{Lo stato del progetto} 
+Con l'avanzare del lavoro diventava difficile tenere traccia di quale fosse lo stato attuale del progetto e di che cosa sapessimo con certezza. 
+\\
+\emph{Soluzione:}Abbiamo introdotto documenti appositi, aggiornati a ogni passo, che descrivono lo stato di conoscenza raggiunto.
+
+\subsection*{La scrittura del codice} 
+Scrivere il client si è rivelato difficile da sviluppare. 
+\\
+\emph{Soluzione:}Ci siamo aiutati a vicenda lavorando in contemporanea e, per le parti di codice più complicate, ci siamo fatti aiutare da LLM's.
+
+\section{Ambiente di sviluppo}
+\label{sec:problemi-ambiente}
+\subsection*{Fine riga diversi tra Windows e Linux} 
+I file del progetto venivano modificati su Windows e compilati ed eseguiti nella macchina virtuale Linux, ma i due sistemi usano convenzioni diverse per il fine riga. Abbiamo aggiunto al repository un file \texttt{.gitattributes} che impone il fine riga di Linux a tutti i file di testo, indipendentemente dal sistema da cui vengono modificati.
+
+\section{Sviluppo del client}
+\label{sec:problemi-client}
+
+\subsection*{Assegnazioni rimaste sulla lavagna per un millisecondo}
+All'inizio di ogni test il client scriveva sulla lavagna un'assegnazione di base, con Paolo cameriere di tutti i tavoli, e subito dopo le assegnazioni previste dal test. Tra le due scritture passava circa un millisecondo, ma e bastato: in diverse esecuzioni Paolo ha preso gli ordini di uno o più tavoli da cui era già stato tolto.
+\\
+\emph{Soluzione:} la lavagna viene scritta da un'unica funzione, \texttt{publish\_plan}, che porta tutti i campi nello stato voluto all'interno di una sola sezione critica protetta dal semaforo; all'arrivo di una nuova istanza il piano viene pubblicato prima ancora di avviare i thread del personale.
+\begin{lstlisting}[language=C]
+	static void publish_plan(void)
+	{
+		int copy[NUM_ROLES];
+		
+		blackboard_sem(-1);
+		lock_state();
+		for (int t = 0; t < welcome.tables_n; t++) {
+			ipc.blackboard->tables[t].waiter = state.plan[ROLE_WAITER];
+			ipc.blackboard->tables[t].cleaner = state.plan[ROLE_HELPER];
+		}
+		ipc.blackboard->cook = state.plan[ROLE_COOK];
+		ipc.blackboard->cashier = state.plan[ROLE_CASHIER];
+		ipc.blackboard->dishwasher = state.plan[ROLE_DISHWASHER];
+		memcpy(copy, state.plan, sizeof(copy));
+		unlock_state();
+		blackboard_sem(+1);
+		
+		if (opt_verbose) print_plan(copy);
+	}
+\end{lstlisting}
+
+\subsection*{Tutti i thread sullo stesso membro}
+Ogni thread del personale doveva sapere quale membro gestire, e l'unico modo per comunicarglielo era l'argomento di \texttt{pthread\_create}, cioè un puntatore. All'inizio passavamo l'indirizzo della variabile del ciclo, \texttt{\&m}: tutti i thread ricevevano però lo stesso indirizzo, e ciascuno leggeva il valore di \texttt{m} solo quando veniva effettivamente eseguito. A quel punto il ciclo poteva essere già andato avanti o terminato, e la variabile poteva non esistere più: piu thread si occupavano dello stesso membro, e uno leggeva fuori dall'array. Il compilatore non segnalava nulla e l'esito dipendeva dall'ordine in cui il sistema eseguiva i thread, infatti l'errore compariva solo in alcune esecuzioni.
+\\
+\emph{Soluzione:} ogni thread riceve l'indirizzo di un elemento distinto dell'array globale \texttt{staff\_ids}, che non cambia per tutta la durata dell'istanza:
+\begin{lstlisting}[language=C]
+	static void start_staff_threads(void)
+	{
+		for (int m = 0; m < welcome.staff_n; m++) {
+			staff_ids[m] = m;
+			pthread_check(pthread_create(&staff_threads[m], NULL, staff_thread, &staff_ids[m]),
+			"pthread_create");
+		}
+	}
+\end{lstlisting}
+
+\subsection*{Una strategia valida a una sola velocità}
+Il server notificava solo gli aumenti di stanchezza, quindi il recupero andava stimato dal client. All'inizio il client misurava il tempo di riposo in secondi reali, ma la durata reale di un'istanza dipendeva dalla velocità della simulazione: una costante ricavata dai nostri test, svolti per lo più a velocità 20, risultava 50 volte troppo lenta a velocità 1000, quella della valutazione. Il client credeva ancora stanchi membri ormai riposati, non trovava sostituti e smetteva di ruotare i ruoli, lasciando che qualcuno arrivava alla stanchezza alta.
+\\
+\emph{Soluzione:} il tempo trascorso viene convertito in unità simulate moltiplicandolo per la velocità ricevuta con il messaggio \texttt{INSTANCE}, come mostra la funzione \texttt{estimated\_fatigue} nella Sezione~\ref{sec:stanchezza}. In questo modo la stessa costante vale a qualsiasi velocità.
+
+\subsection*{Stanchezza ereditata dall'istanza precedente}
+Le notifiche di stanchezza inviate verso la fine di un'istanza potevano restare nella coda dopo che i thread avevano terminato, e venivano lette all'inizio dell'istanza successiva. Poichè il client azzerava la stanchezza a ogni nuova istanza, un membro risultava stanco senza motivo e cedeva un ruolo appena assegnato, peggiorando il piano iniziale. Nessuna chiamata falliva: l'effetto si vedeva solo come rotazioni inutili nei primi istanti.
+\\
+\emph{Soluzione:} all'arrivo di un nuovo messaggio \texttt{INSTANCE}, prima di azzerare lo stato e avviare i thread, il client svuota la coda. La lettura usa \texttt{msgtyp} uguale a 0, che accetta notifiche di qualsiasi membro, e \texttt{IPC\_NOWAIT}, che restituisce \texttt{ENOMSG} quando la coda è vuota:
+\begin{lstlisting}[language=C]
+	static int receive_fatigue(long type, msg_fatigue_t *msg)
+	{
+		while (msgrcv(ipc.fatigue_qid, msg, sizeof(*msg) - sizeof(long), type, IPC_NOWAIT) == -1) {
+			if (errno == ENOMSG) return 0;
+			if (errno != EINTR) errExit("msgrcv failed");
+		}
+		return 1;
+	}
+	
+	static void drain_fatigue_queue(void)
+	{
+		msg_fatigue_t msg;
+		while (receive_fatigue(0, &msg))
+			continue;
+	}
+\end{lstlisting}
+
+\subsection*{Output perso o in ritardo}
+I risultati delle esecuzioni venivano salvati redirigendo l'output su file, con la verifica avviata in background. Dato che l'output standard era un file e non un terminale, la libreria C lo raccoglieva in un buffer di qualche kilobyte e lo scriveva solo quando il buffer era pieno o quando il programma terminava normalmente. Durante una verifica il file sembrava fermo per lunghi tratti e, quando un segnale chiudeva il client, le ultime righe, cioè quelle con i risultati delle istanze più recenti, andavano perso.
+\\
+\emph{Soluzione:} all'avvio il client imposta l'output standard con bufferizzazione a righe, così ogni riga viene scritta nel file appena è completa:
+\begin{lstlisting}[language=C]
+	if (setvbuf(stdout, NULL, _IOLBF, 0) != 0) errExit("setvbuf failed");
+\end{lstlisting}
+
+\subsection*{La scadenza dell'attesa}
+Ogni thread controllava periodicamente lo stato e poi attendeva con \texttt{pthread\_cond\_timedwait}, che un altro thread poteva interrompere in anticipo. L'ultimo argomento di questa funzione, però, non era una durata ma un istante assoluto. All'inizio le passavamo direttamente 1~ms, e la funzione lo interpretava come un istante del 1970, gia passato: restituiva subito \texttt{ETIMEDOUT} e ogni thread ripeteva il ciclo senza mai fermarsi, occupando un intero core. Nella macchina virtuale, dove girava anche il server, la simulazione rallentava e i tempi misurati peggioravano.
+\\
+Correggendo questo errore ne abbiamo introdotto un secondo. Sommando 1~ms all'ora corrente, il campo \texttt{tv\_nsec} poteva superare $10^9$, valore non ammesso, e la chiamata falliva con \texttt{EINVAL}. Succedeva quando l'ora corrente cadeva nell'ultimo millisecondo di un secondo. Nel nostro client il thread colpito terminava e il suo membro smetteva di cedere i ruoli.
+\\
+\emph{Soluzione:} la scadenza è calcolata da \texttt{poll\_deadline} a partire da \texttt{clock\_gettime(\allowbreak CLOCK\_REALTIME, ...)}, come negli esempi del corso, e l'eccedenza dei nanosecondi viene riportata nei secondi:
+\begin{lstlisting}[language=C]
+	static struct timespec poll_deadline(void)
+	{
+		struct timespec ts = now_timespec();
+		
+		ts.tv_nsec += POLL_PERIOD_NS;
+		if (ts.tv_nsec >= 1000000000L) {
+			ts.tv_sec++;
+			ts.tv_nsec -= 1000000000L;
+		}
+		return ts;
+	}
+\end{lstlisting}
+
+% ---------- chapter 7 ------------- %
+
+\chapter{Apporti dei membri del gruppo}
+\label{sec:apporti}
+
+\section{\MA: infrastruttura di sistema}
+
+IPC System V, protocollo di comunicazione con il server e sincronizazione dei thread.
+
+\begin{itemize}[leftmargin=*]
+	\item \textbf{Riga di comando:} \texttt{usage}, \texttt{parse\_args} (righe 183--200).
+	\item \textbf{IPC:} \texttt{ipc\_key}, \texttt{open\_queue}, \texttt{attach\_memory},
+	\texttt{ipc\_open}, \texttt{ipc\_close}, \texttt{blackboard\_sem} (righe 204--259).
+	\item \textbf{Protocollo:} \texttt{send\_hello}, \texttt{receive\_server\_message},
+	\texttt{receive\_welcome} (righe 263--288, 319--336).
+	\item \textbf{Lavagna:} \texttt{print\_plan}, \texttt{publish\_plan} (righe 340--367).
+	\item \textbf{Coda della stanchezza:} \texttt{receive\_fatigue}, \texttt{read\_notifications},
+	\texttt{drain\_fatigue\_queue} (righe 371--392, 556--561).
+	\item \textbf{Thread:} \texttt{poll\_deadline}, \texttt{wait\_next\_check},
+	\texttt{start\_staff\_threads}, \texttt{join\_staff\_threads}
+	(righe 118--128, 496--508, 539--552).
+\end{itemize}
+
+\section{\MB: logica della trattoria}
+
+Gestione dello staff, modello della stanchezza, algoritmo di rotazione dei ruoli e strategie.
+
+\begin{itemize}[leftmargin=*]
+	\item \textbf{Piani iniziali e nomi attesi:} \texttt{profit\_plan}, \texttt{reputation\_plan},
+	\texttt{expected\_names} (righe 69--75).
+	\item \textbf{Nomi leggibili:} \texttt{strategy\_name}, \texttt{role\_name}, \texttt{level\_name},
+	\texttt{bucket\_name} (righe 132--173).
+	\item \textbf{Controllo dello staff:} \texttt{print\_welcome} (righe 290--317).
+	\item \textbf{Stanchezza:} \texttt{record\_fatigue}, \texttt{estimated\_fatigue}
+	(righe 394--409).
+	\item \textbf{Algoritmo di rotazione:} \texttt{role\_skill}, \texttt{role\_score},
+	\texttt{hand\_over\_role}, \texttt{covers\_any\_role}, \texttt{choose\_substitute},
+	\texttt{rotate\_role}, \texttt{check\_rotation} (righe 413--492).
+	\item \textbf{Ciclo di vita delle istanze:} \texttt{start\_instance}, \texttt{stop\_instance},
+	\texttt{end\_instance} (righe 563--605).
+\end{itemize}
+
+\section{\MA{} e \MB: scheletro del client}
+
+\begin{itemize}[leftmargin=*]
+	\item \texttt{\#include}, \texttt{\#define}, i tipi \texttt{ipc\_t}, \texttt{server\_msg\_t},
+	\texttt{shared\_state\_t} e le variabili globali (righe 1--67).
+	\item Gestione degli errori e lock: \texttt{errExit}, \texttt{pthread\_check},
+	\texttt{lock\_state}, \texttt{unlock\_state} (righe 79--101).
+	\item Tempo e nomi: \texttt{now\_timespec}, \texttt{now\_seconds}, \texttt{member\_name}.
+	\item \texttt{staff\_thread} (righe 510--537).
+	\item \texttt{main} (righe 609--650).
+\end{itemize}
+
+\end{document}

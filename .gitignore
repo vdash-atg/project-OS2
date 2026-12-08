@@ -1,0 +1,22 @@
+build/
+cmake-build-*/
+server/
+docs/
+__MACOSX/
+.DS_Store
+.vscode/
+.idea/
+*.zip
+
+# LaTeX build files of the report
+relazione/*.aux
+relazione/*.log
+relazione/*.out
+relazione/*.toc
+relazione/*.synctex.gz
+relazione/*.fls
+relazione/*.fdb_latexmk
+relazione/*.bbl
+relazione/*.blg
+relazione/*.lof
+relazione/*.lot
